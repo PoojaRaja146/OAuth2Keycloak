@@ -1,53 +1,78 @@
-# security-oauth2-quickstart
+# OAuth2 Role-Based Access Control with Quarkus and Keycloak
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+A Quarkus REST service secured with **OAuth2**, using **Keycloak** as the identity provider. Each endpoint is
+protected by **role-based access control (RBAC)**: the service checks the caller's access token with
+Keycloak (token introspection) and only allows users with the right roles.
 
-If you want to learn more about Quarkus, please visit its website: https://quarkus.io/ .
+Built as a university project.
 
-## Running the application in dev mode
+## Tech stack
 
-You can run your application in dev mode that enables live coding using:
-```shell script
-./gradlew quarkusDev
+- **Java 21**, **Quarkus** (Quarkus REST, Elytron Security OAuth2)
+- **Keycloak 23** as identity and access management server
+- **Docker** and **Docker Compose**: Keycloak plus the application, with a pre-configured realm imported at startup
+- **Gradle**
+
+## How it works
+
+1. A client gets an access token from Keycloak (realm `myrealm`, client `postman-client`).
+2. The client calls the service with `Authorization: Bearer <token>`.
+3. The service validates the token through Keycloak's introspection endpoint and reads the user's roles
+   from the `roles` claim.
+4. `@RolesAllowed` on each endpoint decides whether the request is allowed.
+
+## Endpoints
+
+| Endpoint | Access |
+|---|---|
+| `GET /api/home` | Everyone (also anonymous) |
+| `GET /api/user-profile` | Role `user` |
+| `GET /api/admin` | Role `admin` |
+| `GET /api/dev` | Role `dev` |
+| `GET /api/manager` | Role `manager` |
+| `GET /api/manage-user` | Role `manager` **or** `admin` |
+
+Each endpoint returns the caller's name and the authentication scheme, which makes it easy to test which
+roles a token carries.
+
+## Running locally
+
+**Prerequisites:** Java 21, Docker
+
+1. Build the application image:
+
+   ```bash
+   ./gradlew build -Dquarkus.container-image.build=true
+   ```
+
+2. Start Keycloak and the application:
+
+   ```bash
+   docker compose up
+   ```
+
+   Keycloak starts on <http://localhost:8080> and imports the realm from `imports/realm-export.json`.
+   The service runs on <http://localhost:8081>.
+
+3. Get an access token from Keycloak for one of the test users, then call an endpoint, for example:
+
+   ```bash
+   curl -H "Authorization: Bearer <token>" http://localhost:8081/api/user-profile
+   ```
+
+For development with live reload, run `./gradlew quarkusDev` while Keycloak is running.
+
+## Project structure
+
+```
+src/main/java/org/acme/security/oauth2/TokenSecuredResource.java   # secured REST endpoints
+src/main/resources/application.properties                          # OAuth2 / Keycloak settings
+imports/realm-export.json                                          # Keycloak realm, client, roles, test users
+docker-compose.yml                                                 # Keycloak + application
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at http://localhost:8080/q/dev/.
+## Possible improvements
 
-## Packaging and running the application
-
-The application can be packaged using:
-```shell script
-./gradlew build
-```
-It produces the `quarkus-run.jar` file in the `build/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `build/quarkus-app/lib/` directory.
-
-The application is now runnable using `java -jar build/quarkus-app/quarkus-run.jar`.
-
-If you want to build an _über-jar_, execute the following command:
-```shell script
-./gradlew build -Dquarkus.package.jar.type=uber-jar
-```
-
-The application, packaged as an _über-jar_, is now runnable using `java -jar build/*-runner.jar`.
-
-## Creating a native executable
-
-You can create a native executable using: 
-```shell script
-./gradlew build -Dquarkus.native.enabled=true
-```
-
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using: 
-```shell script
-./gradlew build -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true
-```
-
-You can then execute your native executable with: `./build/security-oauth2-quickstart-1.0.0-SNAPSHOT-runner`
-
-If you want to learn more about building native executables, please consult https://quarkus.io/guides/gradle-tooling.
-
-## Related Guides
-
-- REST Jackson ([guide](https://quarkus.io/guides/rest#json-serialisation)): Jackson serialization support for Quarkus REST. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it
-- Elytron Security OAuth 2.0 ([guide](https://quarkus.io/guides/security-oauth2)): Secure your applications with OAuth2 opaque tokens
+- Move the client secret and admin password into environment variables instead of committed files
+- Add tests for each role using `quarkus-test-security`
+- Validate JWTs locally (OIDC) instead of calling the introspection endpoint on every request
