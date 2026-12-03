@@ -45,7 +45,17 @@ roles a token carries.
    ./gradlew build -Dquarkus.container-image.build=true
    ```
 
-2. Start Keycloak and the application:
+2. Create a `.env` file with your own secrets (Docker Compose reads it automatically; it is git-ignored):
+
+   ```bash
+   cp .env.example .env
+   # then edit .env: set KEYCLOAK_ADMIN_PASSWORD and OAUTH2_CLIENT_SECRET
+   ```
+
+   `OAUTH2_CLIENT_SECRET` is used both by Keycloak (when it imports the realm) and by the application,
+   so the two always match.
+
+3. Start Keycloak and the application:
 
    ```bash
    docker compose up
@@ -54,13 +64,14 @@ roles a token carries.
    Keycloak starts on <http://localhost:8080> and imports the realm from `imports/realm-export.json`.
    The service runs on <http://localhost:8081>.
 
-3. Get an access token from Keycloak for one of the test users, then call an endpoint, for example:
+4. Get an access token from Keycloak for one of the test users, then call an endpoint, for example:
 
    ```bash
    curl -H "Authorization: Bearer <token>" http://localhost:8081/api/user-profile
    ```
 
-For development with live reload, run `./gradlew quarkusDev` while Keycloak is running.
+For development with live reload, set `OAUTH2_CLIENT_SECRET` in your shell and run `./gradlew quarkusDev`
+while Keycloak is running.
 
 ## Project structure
 
@@ -73,6 +84,5 @@ docker-compose.yml                                                 # Keycloak + 
 
 ## Possible improvements
 
-- Move the client secret and admin password into environment variables instead of committed files
 - Add tests for each role using `quarkus-test-security`
 - Validate JWTs locally (OIDC) instead of calling the introspection endpoint on every request

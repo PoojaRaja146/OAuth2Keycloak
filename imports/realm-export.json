@@ -832,7 +832,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "WhAEPqG8n96siQVQ7xEPZnubDYB1ya1l",
+      "secret": "${OAUTH2_CLIENT_SECRET}",
       "redirectUris": [
         "http://localhost:8080/*"
       ],
